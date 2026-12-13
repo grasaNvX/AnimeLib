@@ -327,6 +327,21 @@ class SettingsDialog(QDialog):
         )
 
         play_card.add_separator()
+        self.combo_skip_sec = QComboBox()
+        self.combo_skip_sec.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.combo_skip_sec.addItems(["3 seconds", "5 seconds", "10 seconds"])
+        cur_skip = self.win.cfg["ui"].get("skip_seconds", 5)
+        if cur_skip not in (3, 5, 10):
+            cur_skip = 5
+        self.combo_skip_sec.setCurrentText(f"{cur_skip} seconds")
+        self.combo_skip_sec.currentTextChanged.connect(self._on_skip_sec_changed)
+        play_card.add_row(
+            "Arrow Key Skip",
+            "Seconds to skip forward or backward with Left/Right arrow keys",
+            self.combo_skip_sec,
+        )
+
+        play_card.add_separator()
         ext_ctrls = QWidget()
         el = QHBoxLayout(ext_ctrls)
         el.setContentsMargins(0, 0, 0, 0)
@@ -506,6 +521,14 @@ class SettingsDialog(QDialog):
             self.win.player.sub_scale = scales.get(name, 1.0)
             if hasattr(self.win.player, "surface") and self.win.player.surface is not None:
                 self.win.player.surface.update()
+
+    def _on_skip_sec_changed(self, label: str) -> None:
+        try:
+            sec = int(label.split()[0])
+        except (ValueError, IndexError):
+            sec = 5
+        self.win.cfg["ui"]["skip_seconds"] = sec if sec in (3, 5, 10) else 5
+        self.win.save_all()
 
     def _change_folder(self) -> None:
         self.win.choose_root()
