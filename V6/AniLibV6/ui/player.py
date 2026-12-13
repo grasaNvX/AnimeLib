@@ -387,6 +387,7 @@ class PlayerSurface(QWidget):
         self.sub_items: list[tuple[str, bool]] = []
         self.osd_text = ""
         self.osd_until = 0.0
+        self.aspect_mode = "fit"  # "fit" | "fill" | "stretch"
         self.setMouseTracking(True)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
 
@@ -441,19 +442,34 @@ class PlayerSurface(QWidget):
         vr = QRectF(0, 0, W, H)
 
         if self._dirty and self._frame is not None and self._frame.isValid():
-            self._img = self._frame.toImage()
+            img = self._frame.toImage()
+            fmt = self._frame.surfaceFormat()
+            vp = fmt.viewport()
+            if not img.isNull() and vp.isValid() and not vp.isEmpty() and vp != img.rect():
+                cropped = vp.intersected(img.rect())
+                if not cropped.isEmpty():
+                    img = img.copy(cropped)
+            self._img = img
             self._dirty = False
 
         if self._img is not None and not self._img.isNull():
             iw, ih = self._img.width(), self._img.height()
-            s = min(W / iw, H / ih)
-            vr = QRectF((W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s)
-            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-            p.drawImage(vr, self._img)
+            if iw > 0 and ih > 0 and W > 0 and H > 0:
+                if self.aspect_mode == "stretch":
+                    vr = QRectF(0, 0, W, H)
+                else:
+                    s = max(W / iw, H / ih) if self.aspect_mode == "fill" else min(W / iw, H / ih)
+                    dw, dh = iw * s, ih * s
+                    vr = QRectF((W - dw) / 2.0, (H - dh) / 2.0, dw, dh)
+                p.save()
+                p.setClipRect(self.rect())
+                p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+                p.drawImage(vr, self._img)
+                p.restore()
 
         p.setRenderHints(AA)
         if self.sub_items and self.page.sub_visible:
-            self._paint_subs(p, vr)
+            self._paint_subs(p, vr.intersected(QRectF(0, 0, W, H)))
 
         if self.osd_text and time.time() < self.osd_until:
             f = ui_font(18, True)
@@ -506,7 +522,7 @@ class PlayerSurface(QWidget):
 class PlayerPage(QWidget):
     """Full-window video player with auto-hiding visionOS glass HUD controls."""
 
-    RATES = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0)
+    RATES = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0, 3.5, 4.0)
     SUB_SCALES = {"Small": 0.8, "Normal": 1.0, "Large": 1.3, "Huge": 1.6}
     SUB_FONTS = {
         "Modern Clean": [
@@ -562,6 +578,7 @@ class PlayerPage(QWidget):
         self._countdown = 0
         self._next_ep = None
         self._next_entry = None
+        self._target_rate = 1.0
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
 
@@ -660,12 +677,15 @@ class PlayerPage(QWidget):
         self.btn_speed = IconButton("text", 64, 40, "1×")
         self.btn_speed.setToolTip("Playback speed ([ / ]) — Click for menu, scroll to adjust")
         self.btn_speed.wheeled.connect(lambda d: self.adjust_rate(0.1 if d > 0 else -0.1))
+        self.btn_aspect = IconButton("text_box", 54, 40, "Fit")
+        self.btn_aspect.setToolTip("Aspect ratio (A) — Fit / Fill / Stretch")
         self.btn_ext = IconButton("external")
         self.btn_full = IconButton("full")
 
         self.btn_cc.clicked.connect(self.subs_menu)
         self.btn_audio.clicked.connect(self.audio_menu)
         self.btn_speed.clicked.connect(self.speed_menu)
+        self.btn_aspect.clicked.connect(self.cycle_aspect)
         self.btn_ext.clicked.connect(self.open_external)
         self.btn_full.clicked.connect(self.win.toggle_fullscreen)
 
@@ -673,7 +693,7 @@ class PlayerPage(QWidget):
         self.btn_ext.setToolTip("Open in external player")
         self.btn_full.setToolTip("Fullscreen (F)")
 
-        for b in (self.btn_eps, self.btn_cc, self.btn_audio, self.btn_speed, self.btn_ext, self.btn_full):
+        for b in (self.btn_eps, self.btn_cc, self.btn_audio, self.btn_speed, self.btn_aspect, self.btn_ext, self.btn_full):
             br.addWidget(b)
         cl.addLayout(br)
 
@@ -723,6 +743,11 @@ class PlayerPage(QWidget):
         self.save_timer = QTimer(self)
         self.save_timer.setInterval(10000)
         self.save_timer.timeout.connect(self.save_progress)
+
+        self._rate_timer = QTimer(self)
+        self._rate_timer.setSingleShot(True)
+        self._rate_timer.setInterval(40)
+        self._rate_timer.timeout.connect(self._apply_target_rate)
 
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
@@ -797,6 +822,8 @@ class PlayerPage(QWidget):
         if self.ext_subs:
             self.load_ext_sub(self.ext_subs[0], quiet=True)
 
+        self._rate_timer.stop()
+        self._target_rate = 1.0
         self.player.setPlaybackRate(1.0)
         self.btn_speed.text = "1×"
         self.btn_speed.update()
@@ -809,6 +836,8 @@ class PlayerPage(QWidget):
     def stop_playback(self) -> None:
         if hasattr(self, "seek_bubble"):
             self.seek_bubble.hide()
+        self._rate_timer.stop()
+        self._target_rate = 1.0
         self.save_timer.stop()
         self.hide_next_box()
         self.save_progress()
@@ -1121,17 +1150,17 @@ class PlayerPage(QWidget):
     def speed_menu(self) -> None:
         m = QMenu(self)
         grp = QActionGroup(m)
-        cur_r = round(self.player.playbackRate(), 2)
+        cur_r = round(self._target_rate, 2)
         for r in self.RATES:
             label = f"{r:g}×"
             if r == 1.0:
                 label += "  (Normal)"
-            elif r == 3.0:
+            elif r == 4.0:
                 label += "  (Max)"
             a = m.addAction(label)
             a.setCheckable(True)
             a.setChecked(abs(cur_r - r) < 0.04)
-            a.triggered.connect(lambda _=False, r=r: self.set_rate(r))
+            a.triggered.connect(lambda _=False, r=r: self.set_rate(r, immediate=True))
             grp.addAction(a)
 
         m.addSeparator()
@@ -1142,21 +1171,43 @@ class PlayerPage(QWidget):
         a_plus.triggered.connect(lambda: self.adjust_rate(0.1))
 
         a_reset = m.addAction("Reset 1.0×           \\")
-        a_reset.triggered.connect(lambda: self.set_rate(1.0))
+        a_reset.triggered.connect(lambda: self.set_rate(1.0, immediate=True))
 
         self._popup(m, self.btn_speed)
 
-    def adjust_rate(self, delta: float) -> None:
-        cur = round(self.player.playbackRate(), 2)
-        new_rate = max(0.25, min(3.0, round(cur + delta, 2)))
-        self.set_rate(new_rate)
+    def _apply_target_rate(self) -> None:
+        if abs(self.player.playbackRate() - self._target_rate) > 1e-4:
+            self.player.setPlaybackRate(self._target_rate)
 
-    def set_rate(self, r: float) -> None:
-        r = max(0.25, min(3.0, round(r, 2)))
-        self.player.setPlaybackRate(r)
+    def adjust_rate(self, delta: float) -> None:
+        new_rate = max(0.25, min(4.0, round(self._target_rate + delta, 2)))
+        if abs(new_rate - self._target_rate) < 1e-4:
+            self.surface.osd(f"Speed {new_rate:g}×", 1200)
+            return
+        self.set_rate(new_rate, immediate=False)
+
+    def set_rate(self, r: float, immediate: bool = True) -> None:
+        r = max(0.25, min(4.0, round(r, 2)))
+        self._target_rate = r
         self.btn_speed.text = f"{r:g}×"
         self.btn_speed.update()
         self.surface.osd(f"Speed {r:g}×", 1200)
+        if immediate:
+            self._rate_timer.stop()
+            self._apply_target_rate()
+        else:
+            self._rate_timer.start()
+
+    def cycle_aspect(self) -> None:
+        modes = ("fit", "fill", "stretch")
+        labels = {"fit": "Fit", "fill": "Fill", "stretch": "Stretch"}
+        idx = (modes.index(self.surface.aspect_mode) + 1) % len(modes)
+        mode = modes[idx]
+        self.surface.aspect_mode = mode
+        self.surface.update()
+        self.btn_aspect.text = labels[mode]
+        self.btn_aspect.update()
+        self.surface.osd(f"Aspect: {labels[mode]}", 1200)
 
     def toggle_pause(self) -> None:
         if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
@@ -1302,10 +1353,16 @@ class PlayerPage(QWidget):
             self.on_position(self.player.position())
         elif k == K.Key_BracketLeft:
             self.adjust_rate(-0.25 if shift else -0.1)
+            return
         elif k == K.Key_BracketRight:
             self.adjust_rate(0.25 if shift else 0.1)
+            return
         elif k == K.Key_Backslash:
-            self.set_rate(1.0)
+            self.set_rate(1.0, immediate=True)
+            return
+        elif k == K.Key_A:
+            self.cycle_aspect()
+            return
         elif k == K.Key_Home:
             self.player.setPosition(0)
         else:

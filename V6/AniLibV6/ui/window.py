@@ -1247,7 +1247,9 @@ class MainWindow(QMainWindow):
         self.hide_preview(now=True)
         self._player_from = (self.stack.currentIndex(), self.cur)
         self.nav.hide()
+        self.statusBar().hide()
         self.stack.go(3, animate=False)
+        self.stack.layout().activate()
         self.player.setFocus()
         try:
             self.player.open(entry, ep, self.resume_ms(entry, ep))
@@ -1260,6 +1262,7 @@ class MainWindow(QMainWindow):
         self.player.stop_playback()
         if self.isFullScreen():
             self.showNormal()
+        self.statusBar().show()
         self.nav.show()
         page, entry = self._player_from
         if page == 2 and entry and entry.path in self.by_path:
