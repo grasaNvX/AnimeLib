@@ -1,8 +1,8 @@
 {
-  "version": "6.1.1",
+  "version": "6.1.2",
   "url": "AniLibV6_update.zip",
-  "sha256": "f7e366d3caeae9ae3180a655b3826ccd55e2e77896e56803efc2f4525a409577",
-  "size": 86653,
-  "notes": "AniLib V6 v6.1.1 OTA Code Update",
-  "published_at": "2026-12-13T20:33:55Z"
+  "sha256": "06bfd0232f15308f75560204f67329e607c0d4c57ce470661bcb82dd8822fd4d",
+  "size": 86792,
+  "notes": "AniLib V6 v6.1.2 OTA Code Update",
+  "published_at": "2026-12-15T20:49:03Z"
 }

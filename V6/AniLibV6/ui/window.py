@@ -698,7 +698,10 @@ class MainWindow(QMainWindow):
         self.save_all()
         try:
             if getattr(sys, "frozen", False):
-                subprocess.Popen([sys.executable] + sys.argv[1:])
+                # The old one-file process removes its extracted Qt plugins on exit.
+                # Give the replacement its own PyInstaller extraction directory.
+                env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+                subprocess.Popen([sys.executable, *sys.argv[1:]], env=env)
             else:
                 launcher = Path(__file__).resolve().parent.parent.parent / "anime_libraryV6.py"
                 if launcher.is_file():
