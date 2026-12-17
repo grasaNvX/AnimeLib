@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from AniLibV6.scanner import scan_library
 from AniLibV6.ui.components import NavBar
-from AniLibV6.ui.downloads import DownloadDialog, arguments, destination
+from AniLibV6.ui.downloads import DownloadDialog, arguments, destination, find_git_bash
 
 
 class Downloads(unittest.TestCase):
@@ -30,6 +30,30 @@ class Downloads(unittest.TestCase):
         self.win.start_scan = Mock()
         self.win.toast = Mock()
         self.addCleanup(self.win.deleteLater)
+
+    def test_scoop_git_bash(self):
+        scoop = self.root / "scoop"
+        git = scoop / "apps/git/current"
+        (git / "bin").mkdir(parents=True)
+        (git / "usr/bin").mkdir(parents=True)
+        bash = git / "bin/bash.exe"
+        bash.touch()
+        with patch.dict(os.environ, {"SCOOP": str(scoop)}), patch(
+            "AniLibV6.ui.downloads.shutil.which", return_value=None
+        ):
+            self.assertEqual(find_git_bash(), bash)
+
+    def test_git_bash_on_path(self):
+        git = self.root / "custom-git"
+        (git / "bin").mkdir(parents=True)
+        (git / "usr/bin").mkdir(parents=True)
+        bash = git / "bin/bash.exe"
+        bash.touch()
+        with patch.dict(os.environ, {"SCOOP": str(self.root)}, clear=True), patch(
+            "AniLibV6.ui.downloads.shutil.which",
+            side_effect=lambda name: str(bash) if name == "bash.exe" else None,
+        ):
+            self.assertEqual(find_git_bash(), bash)
 
     def test_nav(self):
         bar = NavBar(Mock())

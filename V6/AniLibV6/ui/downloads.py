@@ -25,6 +25,32 @@ from AniLibV6.config import VIDEO_EXT
 from AniLibV6.theme import ui_font
 
 
+def find_git_bash() -> Path | None:
+    """Resolve Git for Windows, including Scoop and PATH installations."""
+    scoop_roots = [
+        Path(os.environ.get("SCOOP") or Path.home() / "scoop"),
+        Path(os.environ.get("SCOOP_GLOBAL") or Path(os.environ.get("ProgramData", "C:/ProgramData")) / "scoop"),
+    ]
+    roots = [
+        *(root / "apps/git/current" for root in scoop_roots),
+        Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git",
+        Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Git",
+        Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "Programs/Git",
+    ]
+    git = shutil.which("git")
+    if git:
+        roots.extend([Path(git).parent.parent, Path(git).parent])
+    bash = shutil.which("bash.exe") or shutil.which("bash")
+    if bash:
+        roots.extend([Path(bash).parent.parent, Path(bash).parent.parent.parent])
+    # Prefer real Git installations over WSL's bash.exe or Scoop shims.
+    for root in roots:
+        candidate = root / "bin/bash.exe"
+        if candidate.is_file() and (root / "usr/bin").is_dir():
+            return candidate
+    return None
+
+
 def find_cli() -> list[str]:
     # Scoop's cmd shim reparses the query as shell code. Pass it as one
     # argument to the installed script instead, using Git Bash on Windows.
@@ -48,13 +74,7 @@ def find_cli() -> list[str]:
     script = next((p for p in scripts if p.is_file()), None)
     if not script:
         raise ValueError("ani-cli not found. Install it with Scoop and try again.")
-    git = shutil.which("git")
-    shells = [
-        Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/bin/bash.exe"
-    ]
-    if git:
-        shells.insert(0, Path(git).parent.parent / "bin/bash.exe")
-    bash = next((p for p in shells if p.is_file()), None)
+    bash = find_git_bash()
     if not bash:
         raise ValueError("Git Bash is required to run the ani-cli script.")
     return [str(bash), script.as_posix()]

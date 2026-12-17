@@ -1,8 +1,8 @@
 {
-  "version": "6.2.0",
+  "version": "6.2.1",
   "url": "AniLibV6_update.zip",
-  "sha256": "0597acf3b3269f34685801f8d50850ec7cc2595edcebde2a0337701facd4f06b",
-  "size": 90353,
-  "notes": "Download episodes with ani-cli from the new menu next to Settings.",
-  "published_at": "2026-12-17T17:29:31Z"
+  "sha256": "e48d95d9e1ea265bf1ec3a7fcd31d7f6489fd01adebd0ae29ac9b155d687e8d5",
+  "size": 99054,
+  "notes": "Fix Git Bash detection for Scoop, PATH and per-user installations.",
+  "published_at": "2026-12-17T17:50:00Z"
 }
