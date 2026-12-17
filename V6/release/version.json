@@ -1,8 +1,8 @@
 {
-  "version": "6.1.2",
+  "version": "6.2.0",
   "url": "AniLibV6_update.zip",
-  "sha256": "06bfd0232f15308f75560204f67329e607c0d4c57ce470661bcb82dd8822fd4d",
-  "size": 86792,
-  "notes": "AniLib V6 v6.1.2 OTA Code Update",
-  "published_at": "2026-12-15T20:49:03Z"
+  "sha256": "0597acf3b3269f34685801f8d50850ec7cc2595edcebde2a0337701facd4f06b",
+  "size": 90353,
+  "notes": "Download episodes with ani-cli from the new menu next to Settings.",
+  "published_at": "2026-12-17T17:29:31Z"
 }

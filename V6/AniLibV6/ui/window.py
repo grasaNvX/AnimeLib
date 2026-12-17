@@ -87,6 +87,7 @@ from AniLibV6.ui.common import (
 )
 from AniLibV6.ui.components import NavBar
 from AniLibV6.ui.dialogs import MatchDialog, SettingsDialog
+from AniLibV6.ui.downloads import DownloadDialog
 from AniLibV6.ui.hero import BannerWidget, HeroBanner
 from AniLibV6.ui.intro import NetflixIntro
 from AniLibV6.ui.player import HAVE_MM, PlayerPage
@@ -376,6 +377,7 @@ class MainWindow(QMainWindow):
         self.search_edit = self.nav.search
         self.search_edit.textChanged.connect(lambda _: self.search_timer.start())
         self.nav.gear.clicked.connect(self.open_settings)
+        self.nav.download.clicked.connect(self.open_downloads)
 
         self.preview = PreviewCard(self, self.root)
         self.toast_w = Toast(self.root)
@@ -639,6 +641,14 @@ class MainWindow(QMainWindow):
 
         self.d_scroll.setWidget(content)
         return self.d_scroll
+
+    def open_downloads(self) -> None:
+        if not self.cfg.get("root") or not Path(self.cfg["root"]).is_dir():
+            self.choose_root()
+        if self.cfg.get("root") and Path(self.cfg["root"]).is_dir():
+            dialog = DownloadDialog(self)
+            dialog.exec()
+            dialog.deleteLater()
 
     def open_settings(self) -> None:
         dlg = SettingsDialog(self)

@@ -13,6 +13,8 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor,
+    QIcon,
+    QPixmap,
     QLinearGradient,
     QPainter,
     QPen,
@@ -319,6 +321,26 @@ class NavBar(QWidget):
 
         self.search = SearchEdit()
         lay.addWidget(self.search)
+
+        self.download = QToolButton()
+        self.download.setObjectName("glassIcon")
+        self.download.setAccessibleName("Download anime")
+        self.download.setToolTip("Download anime with ani-cli")
+        self.download.setCursor(Qt.CursorShape.PointingHandCursor)
+        icon = QPixmap(40, 40)
+        icon.fill(Qt.GlobalColor.transparent)
+        with QPainter(icon) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            pen = QPen(QColor("white"), 3)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.drawLine(20, 5, 20, 25)
+            painter.drawLine(11, 16, 20, 25)
+            painter.drawLine(29, 16, 20, 25)
+            painter.drawLine(6, 33, 34, 33)
+        self.download.setIcon(QIcon(icon))
+        self.download.setIconSize(QSize(20, 20))
+        lay.addWidget(self.download)
 
         self.gear = QToolButton()
         self.gear.setObjectName("glassIcon")
