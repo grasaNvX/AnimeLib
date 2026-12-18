@@ -52,6 +52,7 @@ from PySide6.QtWidgets import (
 )
 
 from AniLibV6.anilist import clean_desc, media_ready, media_relations, media_title
+from AniLibV6.controller import SwitchProInput
 from AniLibV6.config import (
     APP_DIR,
     APP_VERSION,
@@ -274,6 +275,7 @@ class MainWindow(QMainWindow):
         self.cfg["ui"].setdefault("sub_scale", "Normal")
         self.cfg["ui"].setdefault("skip_seconds", 5)
         self.cfg["ui"].setdefault("enter_play_pause", False)
+        self.controller = SwitchProInput()
         self.cfg["ui"].setdefault("auto_update", True)
         self.cfg["ui"].setdefault("update_url", DEFAULT_UPDATE_URL)
         self.cache = load_json(CACHE_FILE, {"media": {}, "search": {}})
@@ -654,6 +656,7 @@ class MainWindow(QMainWindow):
     def open_settings(self) -> None:
         dlg = SettingsDialog(self)
         dlg.exec()
+        dlg.deleteLater()
 
     def check_for_updates(self, manual: bool = False) -> None:
         src = (self.cfg["ui"].get("update_url") or DEFAULT_UPDATE_URL).strip()
@@ -988,6 +991,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, ev) -> None:
         if self.player and self.player.entry is not None:
             self.player.save_progress()
+        self.controller.close()
         if self.worker:
             self.worker.stop()
             self.worker.wait(1200)

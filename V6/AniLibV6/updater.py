@@ -152,6 +152,21 @@ def check_remote_update(source: str, current_ver: str = APP_VERSION) -> dict:
     }
 
 
+_CONTROLLER_RUNTIME_FILES = (
+    "vendor/sdl2/SDL2.dll",
+    "vendor/sdl2/LICENSE.txt",
+    "vendor/sdl2/README.txt",
+)
+
+
+def _package_files(pkg_dir: Path):
+    yield from sorted(f for f in pkg_dir.rglob("*.py") if "__pycache__" not in f.parts)
+    for name in _CONTROLLER_RUNTIME_FILES:
+        path = pkg_dir / name
+        if path.is_file():
+            yield path
+
+
 def apply_update_package(zip_bytes: bytes, version: str, expected_sha256: str = "") -> Path:
     """Verify and extract an AniLibV6 code update zip into UPDATES_DIR/current (and local dev dir if writable)."""
     if expected_sha256:
@@ -209,7 +224,7 @@ def apply_update_package(zip_bytes: bytes, version: str, expected_sha256: str = 
             local_pkg = Path(__file__).resolve().parent
             if local_pkg.name == "AniLibV6" and not str(local_pkg).startswith(str(UPDATES_DIR)):
                 try:
-                    for src_file in target_pkg.rglob("*.py"):
+                    for src_file in _package_files(target_pkg):
                         rel = src_file.relative_to(target_pkg)
                         dst_file = local_pkg / rel
                         dst_file.parent.mkdir(parents=True, exist_ok=True)
@@ -232,9 +247,7 @@ def build_release_bundle(out_dir: str | Path | None = None, download_url: str = 
     zip_path = dest_dir / "AniLibV6_update.zip"
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-        for f in sorted(pkg_dir.rglob("*.py")):
-            if "__pycache__" in f.parts:
-                continue
+        for f in _package_files(pkg_dir):
             rel = f.relative_to(pkg_dir.parent)
             zf.write(f, rel.as_posix())
 

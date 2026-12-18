@@ -1,8 +1,8 @@
 {
-  "version": "6.2.2",
+  "version": "6.2.3",
   "url": "AniLibV6_update.zip",
-  "sha256": "a420cb7519e5d69ebe6ea50feee60ac6455bd6a602cb091b8ba93cf8f54cdce8",
-  "size": 90619,
-  "notes": "Add an optional Enter play/pause shortcut in Playback settings.",
-  "published_at": "2026-12-18T14:55:32Z"
+  "sha256": "496ac21ec4edbf6630bba491ff627c340df07a0d1a755fb5bece8d59e67432f2",
+  "size": 702104,
+  "notes": "Add Nintendo Switch Pro Controller playback controls and customizable bindings.",
+  "published_at": "2026-12-18T17:41:12Z"
 }

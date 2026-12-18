@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 from PySide6.QtCore import (
@@ -37,6 +38,7 @@ from PySide6.QtWidgets import (
 
 from AniLibV6.anilist import anilist_request, media_title
 from AniLibV6.config import APP_DIR, APP_VERSION, SEARCH_Q
+from AniLibV6.controller import ACTIONS, DEFAULT_BINDINGS, bindings_from_config, rebind
 from AniLibV6.theme import T, qc, ui_fm, ui_font
 from AniLibV6.ui.common import AA, SmoothScrollArea
 from AniLibV6.ui.components import AppleSwitch
@@ -374,6 +376,9 @@ class SettingsDialog(QDialog):
         self.row_player = play_card.add_row("External Player", f"Active: {cur_p}", ext_ctrls)
         c_lay.addWidget(play_card)
 
+        add_section_header("Nintendo Switch Pro Controller")
+        c_lay.addWidget(self._controller_card())
+
         # THUMBNAILS
         add_section_header("Thumbnails & Video Frames")
         thumb_card = SettingsCard()
@@ -533,6 +538,94 @@ class SettingsDialog(QDialog):
             self.win.player.sub_scale = scales.get(name, 1.0)
             if hasattr(self.win.player, "surface") and self.win.player.surface is not None:
                 self.win.player.surface.update()
+
+    def _controller_card(self) -> SettingsCard:
+        card = SettingsCard()
+        self._controller_target = None
+        self._controller_deadline = 0.0
+        self._controller_buttons = {}
+        self._controller_capture = QTimer(self)
+        self._controller_capture.setInterval(16)
+        self._controller_capture.timeout.connect(self._capture_controller_button)
+        self.finished.connect(self._finish_controller_settings)
+
+        self.sw_controller = AppleSwitch(checked=self.win.cfg["ui"].get("controller_enabled", True))
+        self.sw_controller.toggled.connect(self._on_controller_enabled)
+        card.add_row("Enable Controller", "Controls the built-in player only.", self.sw_controller)
+        self._controller_status = QLabel("Connect via Bluetooth or USB. Click a binding, then press a button.")
+        self._controller_status.setWordWrap(True)
+        card.lay.addWidget(self._controller_status)
+
+        for action, (label, _) in ACTIONS.items():
+            button = QPushButton()
+            button.setObjectName("glassPill")
+            button.setMinimumWidth(126)
+            button.clicked.connect(lambda _checked=False, action=action: self._start_controller_capture(action))
+            self._controller_buttons[action] = button
+            card.add_row(label, control=button)
+        reset = QPushButton("Reset defaults")
+        reset.setObjectName("glassPill")
+        reset.clicked.connect(self._reset_controller_bindings)
+        card.add_row("Restore original layout", control=reset)
+        self._refresh_controller_bindings()
+        return card
+
+    def _on_controller_enabled(self, enabled: bool) -> None:
+        self.win.cfg["ui"]["controller_enabled"] = enabled
+        self.win.save_all()
+
+    def _refresh_controller_bindings(self) -> None:
+        bindings = bindings_from_config(self.win.cfg["ui"].get("controller_bindings"))
+        for action, button in self._controller_buttons.items():
+            button.setText("Press a button…" if action == self._controller_target else bindings[action])
+
+    def _start_controller_capture(self, action: str) -> None:
+        if action == self._controller_target:
+            self._stop_controller_capture("Binding cancelled.")
+            return
+        if not self.win.controller.start():
+            self._stop_controller_capture("Controller support unavailable. The bundled runtime requires Windows x64.")
+            return
+        self.win.controller.poll(dispatch=False)
+        self._controller_target = action
+        self._controller_deadline = time.monotonic() + 12
+        self._controller_status.setText(f"Press a controller button for {ACTIONS[action][0]}.")
+        self._refresh_controller_bindings()
+        self._controller_capture.start()
+
+    def _capture_controller_button(self) -> None:
+        action = self._controller_target
+        if action is None or time.monotonic() >= self._controller_deadline:
+            self._stop_controller_capture("No button detected. Check the controller connection and try again.")
+            return
+        buttons = self.win.controller.poll()
+        if buttons:
+            self._save_controller_button(action, buttons[0])
+
+    def _save_controller_button(self, action: str, button: str) -> None:
+        current = bindings_from_config(self.win.cfg["ui"].get("controller_bindings"))
+        self.win.cfg["ui"]["controller_bindings"] = rebind(current, action, button)
+        self.win.save_all()
+        self._stop_controller_capture(f"Saved: {ACTIONS[action][0]} → {button}.")
+
+    def _stop_controller_capture(self, message: str) -> None:
+        self._controller_capture.stop()
+        self._controller_target = None
+        self._controller_status.setText(message)
+        self._refresh_controller_bindings()
+
+    def _reset_controller_bindings(self) -> None:
+        self.win.cfg["ui"]["controller_bindings"] = DEFAULT_BINDINGS.copy()
+        self.win.save_all()
+        self._stop_controller_capture("Default bindings restored.")
+
+    def _finish_controller_settings(self, _result: int) -> None:
+        self._controller_capture.stop()
+        self._controller_target = None
+        if self.win.player is not None:
+            self.win.player.sync_controller()
+        else:
+            self.win.controller.close()
 
     def _on_skip_sec_changed(self, label: str) -> None:
         try:

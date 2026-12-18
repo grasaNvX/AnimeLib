@@ -30,6 +30,7 @@ from PySide6.QtGui import (
     QPen,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QGraphicsOpacityEffect,
     QHBoxLayout,
@@ -51,6 +52,7 @@ try:
 except Exception:
     HAVE_MM = False
 
+from AniLibV6.controller import bindings_from_config, skip_milliseconds
 from AniLibV6.models import fmt_time
 from AniLibV6.scanner import sibling_subs
 from AniLibV6.subtitles import SubTrack, clean_sub_text, parse_subtitles
@@ -744,6 +746,11 @@ class PlayerPage(QWidget):
         self.save_timer.setInterval(10000)
         self.save_timer.timeout.connect(self.save_progress)
 
+        self._controller_timer = QTimer(self)
+        self._controller_timer.setInterval(16)
+        self._controller_timer.timeout.connect(self._poll_controller)
+        self._controller_in_scope = False
+
         self._rate_timer = QTimer(self)
         self._rate_timer.setSingleShot(True)
         self._rate_timer.setInterval(40)
@@ -832,6 +839,51 @@ class PlayerPage(QWidget):
         self.show_ui()
         self.setFocus()
         self.save_timer.start()
+        self.sync_controller()
+
+    def sync_controller(self) -> None:
+        if self.entry is not None and self.win.cfg["ui"].get("controller_enabled", True):
+            if self.win.controller.start() and not self._controller_timer.isActive():
+                self._controller_in_scope = False
+                self._controller_timer.start()
+        else:
+            self._controller_timer.stop()
+            self._controller_in_scope = False
+            self.win.controller.close()
+
+    def _poll_controller(self) -> None:
+        if QApplication.activeModalWidget() or QApplication.activePopupWidget():
+            self._controller_in_scope = False
+            return
+        in_scope = self.entry is not None and self.isVisible() and self.win.isActiveWindow()
+        buttons = self.win.controller.poll(dispatch=in_scope and self._controller_in_scope)
+        self._controller_in_scope = in_scope
+        if not buttons:
+            return
+        bindings = bindings_from_config(self.win.cfg["ui"].get("controller_bindings"))
+        by_button = {button: action for action, button in bindings.items()}
+        for button in buttons:
+            action = by_button.get(button)
+            if action is not None:
+                self._controller_action(action)
+
+    def _controller_action(self, action: str) -> None:
+        if action == "slower":
+            self.adjust_rate(-0.1)
+        elif action == "faster":
+            self.adjust_rate(0.1)
+        elif action == "reset_speed":
+            self.set_rate(1.0, immediate=True)
+        elif action in ("seek_back", "seek_forward"):
+            step = skip_milliseconds(self.win.cfg["ui"])
+            self.seek_by(step if action == "seek_forward" else -step)
+        elif action == "play_pause":
+            self.toggle_pause()
+        elif action in ("previous", "next"):
+            self.step_episode(1 if action == "next" else -1)
+        elif action in ("volume_up", "volume_down"):
+            self.change_volume(5 if action == "volume_up" else -5)
+        self.show_ui()
 
     def stop_playback(self) -> None:
         if hasattr(self, "seek_bubble"):
@@ -845,6 +897,7 @@ class PlayerPage(QWidget):
         self.player.setSource(QUrl())
         self.surface.clear()
         self.entry = self.ep = None
+        self.sync_controller()
 
     def save_progress(self) -> None:
         if self.entry is not None and self.ep is not None and self._dur > 0:
@@ -1322,10 +1375,7 @@ class PlayerPage(QWidget):
                 return
             self.toggle_pause()
         elif k in (K.Key_Left, K.Key_Right):
-            skip_sec = self.win.cfg["ui"].get("skip_seconds", 5)
-            if skip_sec not in (3, 5, 10):
-                skip_sec = 5
-            step_ms = 30000 if shift else skip_sec * 1000
+            step_ms = 30000 if shift else skip_milliseconds(self.win.cfg["ui"])
             self.seek_by(-step_ms if k == K.Key_Left else step_ms)
         elif k == K.Key_J:
             self.seek_by(-10000)
