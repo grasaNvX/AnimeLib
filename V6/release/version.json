@@ -1,8 +1,8 @@
 {
-  "version": "6.2.3",
+  "version": "6.2.4",
   "url": "AniLibV6_update.zip",
-  "sha256": "496ac21ec4edbf6630bba491ff627c340df07a0d1a755fb5bece8d59e67432f2",
-  "size": 702104,
-  "notes": "Add Nintendo Switch Pro Controller playback controls and customizable bindings.",
-  "published_at": "2026-12-18T17:41:12Z"
+  "sha256": "a411363b6c8b467a1dacd918054b094755ba4e0ce4aad57e025112eedd3e05b7",
+  "size": 702441,
+  "notes": "Hold controller buttons to repeat volume, seeking, or speed changes; one-shot actions are unchanged.",
+  "published_at": "2026-12-18T17:46:53Z"
 }

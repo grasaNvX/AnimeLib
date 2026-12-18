@@ -27,6 +27,11 @@ ACTIONS = {
     "volume_down": ("Volume down", "D-pad Down"),
 }
 DEFAULT_BINDINGS = {action: button for action, (_, button) in ACTIONS.items()}
+REPEATABLE_ACTIONS = frozenset({
+    "slower", "faster", "seek_back", "seek_forward", "volume_up", "volume_down",
+})
+REPEAT_DELAY_SECONDS = 0.420
+REPEAT_INTERVAL_SECONDS = 0.150
 
 
 def bindings_from_config(value) -> dict[str, str]:
@@ -69,6 +74,7 @@ class SwitchProInput:
         self.attempted = False
         self._next_scan = 0.0
         self._held: set[str] = set()
+        self._repeat_at: dict[str, float] = {}
 
     @property
     def connected(self) -> bool:
@@ -137,19 +143,23 @@ class SwitchProInput:
         self.api, self.pad, self.attempted = None, None, False
         self._next_scan = 0.0
         self._held.clear()
+        self._repeat_at.clear()
 
-    def poll(self, *, dispatch: bool = True) -> tuple[str, ...]:
+    def poll(self, *, dispatch: bool = True,
+             repeat_buttons: frozenset[str] = frozenset()) -> tuple[str, ...]:
         api = self.api
         if api is None:
             return ()
         api.SDL_GameControllerUpdate()
+        now = time.monotonic()
         if self.pad and not api.SDL_GameControllerGetAttached(self.pad):
             api.SDL_GameControllerClose(self.pad)
             self.pad = None
             self._held.clear()
+            self._repeat_at.clear()
         just_connected = False
-        if not self.pad and time.monotonic() >= self._next_scan:
-            self._next_scan = time.monotonic() + 0.6
+        if not self.pad and now >= self._next_scan:
+            self._next_scan = now + 0.6
             for index in range(api.SDL_NumJoysticks()):
                 is_switch = api.SDL_GameControllerTypeForIndex(index) == self._SWITCH_PRO_TYPE
                 is_nintendo = (api.SDL_JoystickGetDeviceVendor(index) == self._NINTENDO_VID
@@ -167,6 +177,21 @@ class SwitchProInput:
         pressed.update(name for name, index in _TRIGGERS.items()
                        if api.SDL_GameControllerGetAxis(self.pad, index)
                        > (8000 if name in self._held else 16000))
-        hits = tuple(name for name in BUTTON_NAMES if name in pressed and name not in self._held)
+        new = pressed - self._held
         self._held = pressed
-        return hits if dispatch and not just_connected else ()
+        if not dispatch or just_connected:
+            self._repeat_at.clear()
+            return ()
+
+        repeating = pressed & repeat_buttons
+        for button in tuple(self._repeat_at):
+            if button not in repeating:
+                del self._repeat_at[button]
+        for button in new & repeating:
+            self._repeat_at[button] = now + REPEAT_DELAY_SECONDS
+
+        due = {button for button, deadline in self._repeat_at.items() if now >= deadline}
+        for button in due:
+            # Drop missed repeats instead of jumping through several steps after a stall.
+            self._repeat_at[button] = now + REPEAT_INTERVAL_SECONDS
+        return tuple(button for button in BUTTON_NAMES if button in new or button in due)

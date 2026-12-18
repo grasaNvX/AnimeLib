@@ -52,7 +52,7 @@ try:
 except Exception:
     HAVE_MM = False
 
-from AniLibV6.controller import bindings_from_config, skip_milliseconds
+from AniLibV6.controller import REPEATABLE_ACTIONS, bindings_from_config, skip_milliseconds
 from AniLibV6.models import fmt_time
 from AniLibV6.scanner import sibling_subs
 from AniLibV6.subtitles import SubTrack, clean_sub_text, parse_subtitles
@@ -856,11 +856,15 @@ class PlayerPage(QWidget):
             self._controller_in_scope = False
             return
         in_scope = self.entry is not None and self.isVisible() and self.win.isActiveWindow()
-        buttons = self.win.controller.poll(dispatch=in_scope and self._controller_in_scope)
+        bindings = bindings_from_config(self.win.cfg["ui"].get("controller_bindings"))
+        repeat_buttons = frozenset(bindings[action] for action in REPEATABLE_ACTIONS)
+        buttons = self.win.controller.poll(
+            dispatch=in_scope and self._controller_in_scope,
+            repeat_buttons=repeat_buttons,
+        )
         self._controller_in_scope = in_scope
         if not buttons:
             return
-        bindings = bindings_from_config(self.win.cfg["ui"].get("controller_bindings"))
         by_button = {button: action for action, button in bindings.items()}
         for button in buttons:
             action = by_button.get(button)

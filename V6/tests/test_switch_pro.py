@@ -54,6 +54,41 @@ class SwitchInputTests(unittest.TestCase):
         self.assertEqual(pad.poll(), ())
         self.assertFalse(pad.connected)
 
+    def test_repeat_delay_release_no_catchup_and_single_press_actions(self):
+        pad = SwitchProInput()
+        api = pad.api = Mock()
+        pad.pad = 4
+        api.SDL_GameControllerGetAttached.return_value = True
+        buttons, axis = set(), {}
+        api.SDL_GameControllerGetButton.side_effect = lambda _, i: i in buttons
+        api.SDL_GameControllerGetAxis.side_effect = lambda _, i: axis.get(i, 0)
+        repeat = frozenset({"D-pad Up", "ZL", "L"})
+
+        def sample(t, active=True):
+            with patch("AniLibV6.controller.time.monotonic", return_value=t):
+                return set(pad.poll(dispatch=active, repeat_buttons=repeat))
+
+        self.assertEqual(sample(10), set())
+        buttons.update({11, 2, 0, 9, 14})  # volume, play, reset, seek, next
+        axis[4] = 17000
+        self.assertEqual(sample(10.01), {"D-pad Up", "X", "A", "ZL", "L", "D-pad Right"})
+        self.assertEqual(sample(10.429), set())
+        self.assertEqual(sample(10.431), {"D-pad Up", "ZL", "L"})
+        self.assertEqual(sample(10.58), set())
+        self.assertEqual(sample(10.582), {"D-pad Up", "ZL", "L"})
+        buttons.discard(11)
+        axis[4] = 0
+        self.assertEqual(sample(11.9), {"L"})  # One repeat, even after a stall.
+        self.assertEqual(sample(11.91), set())
+        self.assertEqual(sample(12, active=False), set())
+        self.assertEqual(sample(12.5), set())  # Focus returned while still held.
+        buttons.clear()
+        self.assertEqual(sample(12.51), set())
+        buttons.add(11)
+        self.assertEqual(sample(12.52), {"D-pad Up"})
+        self.assertEqual(sample(12.9), set())
+        self.assertEqual(sample(12.941), {"D-pad Up"})
+
     def test_backend_optional(self):
         pad = SwitchProInput()
         with patch("AniLibV6.controller.C.CDLL", side_effect=OSError):
@@ -90,7 +125,7 @@ class SwitchPlayerTests(unittest.TestCase):
                 patch.object(player, "set_rate") as set_rate,
                 patch.object(player, "step_episode") as episode,
                 patch.object(player, "change_volume") as volume,
-                patch.object(win.controller, "poll", side_effect=lambda *, dispatch=True: tuple(DEFAULT_BINDINGS.values()) if dispatch else ()),
+                patch.object(win.controller, "poll", side_effect=lambda *, dispatch=True, repeat_buttons=frozenset(): tuple(DEFAULT_BINDINGS.values()) if dispatch else ()),
             ):
                 player._poll_controller()  # Ignore first foreground sample.
                 player._poll_controller()
@@ -111,6 +146,13 @@ class SwitchPlayerTests(unittest.TestCase):
                 settings._capture_controller_button()
             self.assertEqual(settings._controller_buttons["play_pause"].text(), "A")
             self.assertEqual(settings._controller_buttons["reset_speed"].text(), "X")
+            current = win.cfg["ui"]["controller_bindings"]
+            settings._save_controller_button("volume_up", "Y")
+            with patch.object(win.controller, "poll", return_value=()) as poll:
+                player._poll_controller()
+                self.assertEqual(poll.call_args.kwargs["repeat_buttons"],
+                                 frozenset({"Y", "D-pad Down", "L", "R", "ZL", "ZR"}))
+            self.assertEqual(current["play_pause"], "A")
             reloaded = MainWindow()
             self.assertEqual(reloaded.cfg["ui"]["controller_bindings"]["play_pause"], "A")
             settings._reset_controller_bindings()
