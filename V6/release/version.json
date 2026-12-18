@@ -1,8 +1,8 @@
 {
-  "version": "6.2.5",
+  "version": "6.2.6",
   "url": "AniLibV6_update.zip",
-  "sha256": "f791533faefcbc6d4e26373d2c44580a9ef74da168ffd0841e9a0517da55039f",
-  "size": 702467,
-  "notes": "Controller speed, seek and volume adjustments no longer reveal the playback controls.",
-  "published_at": "2026-12-18T17:52:12Z"
+  "sha256": "87563936d27d3535a416cb01174e9a77d695ec8c1de6ed465aafff3be78a2d08",
+  "size": 701678,
+  "notes": "Update checks now use grasaNvX/AnimeLib and migrate saved links from the former GitHub username.",
+  "published_at": "2026-12-18T21:42:35Z"
 }

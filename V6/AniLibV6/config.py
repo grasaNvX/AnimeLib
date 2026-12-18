@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 # Base directories
@@ -39,8 +40,23 @@ UPDATES_DIR = APP_DIR / "updates"
 CONFIG_FILE = APP_DIR / "config.json"
 CACHE_FILE = APP_DIR / "cache.json"
 
-APP_VERSION = "6.2.5"
-DEFAULT_UPDATE_URL = os.environ.get("ANIME_LIBRARY_UPDATE_URL", "novinhox/AnimeLib")
+APP_VERSION = "6.2.6"
+UPDATE_REPO = "grasaNvX/AnimeLib"
+
+
+def migrate_update_source(source: str) -> str:
+    """Keep saved settings from following the former owner's namespace."""
+    source = (source or "").strip()
+    if source.casefold() == "novinhox/animelib":
+        return UPDATE_REPO
+    return re.sub(
+        r"^(https?://(?:github\.com|raw\.githubusercontent\.com|api\.github\.com/repos)/)"
+        r"novinhox/animelib(?=\.git/?$|[/?#]|$)",
+        rf"\g<1>{UPDATE_REPO}", source, flags=re.IGNORECASE,
+    )
+
+
+DEFAULT_UPDATE_URL = migrate_update_source(os.environ.get("ANIME_LIBRARY_UPDATE_URL") or UPDATE_REPO)
 
 def ensure_dirs() -> None:
     """Safely create required directories without crashing if permissions are restricted."""

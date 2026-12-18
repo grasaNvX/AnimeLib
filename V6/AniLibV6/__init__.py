@@ -1,5 +1,5 @@
 """AniLibV6 - Modern Apple TV / visionOS Anime Library & Player."""
 from AniLibV6.main import main
 
-__version__ = "6.2.2"
+from AniLibV6.config import APP_VERSION as __version__
 __all__ = ["main", "__version__"]

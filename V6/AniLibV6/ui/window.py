@@ -63,6 +63,7 @@ from AniLibV6.config import (
     SORTS,
     STATUS_FILTERS,
     load_json,
+    migrate_update_source,
     save_json,
 )
 from AniLibV6.models import Entry, Episode, best_match, clean_name, fmt_time, norm
@@ -277,7 +278,9 @@ class MainWindow(QMainWindow):
         self.cfg["ui"].setdefault("enter_play_pause", False)
         self.controller = SwitchProInput()
         self.cfg["ui"].setdefault("auto_update", True)
-        self.cfg["ui"].setdefault("update_url", DEFAULT_UPDATE_URL)
+        self.cfg["ui"]["update_url"] = migrate_update_source(
+            self.cfg["ui"].get("update_url") or DEFAULT_UPDATE_URL
+        )
         self.cache = load_json(CACHE_FILE, {"media": {}, "search": {}})
         self.cache.setdefault("media", {})
         self.cache.setdefault("search", {})

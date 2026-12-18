@@ -16,7 +16,7 @@ import zipfile
 
 from PySide6.QtCore import QThread, Signal
 
-from AniLibV6.config import APP_VERSION, DEFAULT_UPDATE_URL, UPDATES_DIR, USER_AGENT
+from AniLibV6.config import APP_VERSION, DEFAULT_UPDATE_URL, UPDATES_DIR, USER_AGENT, migrate_update_source
 
 
 def parse_version(v: str | None) -> tuple[int, ...]:
@@ -52,6 +52,7 @@ def normalize_update_source(source: str) -> list[str]:
     # Local file path for testing or LAN shares
     if os.path.exists(s):
         return [s]
+    s = migrate_update_source(s)
     repo = _extract_github_repo(s)
     if repo:
         # Check direct raw branch manifests first (works immediately on `git push` without creating a Release),
