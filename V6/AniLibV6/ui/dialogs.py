@@ -342,6 +342,17 @@ class SettingsDialog(QDialog):
         )
 
         play_card.add_separator()
+        self.sw_enter_pause = AppleSwitch(
+            checked=bool(self.win.cfg["ui"].get("enter_play_pause", False))
+        )
+        self.sw_enter_pause.toggled.connect(self._on_enter_pause_changed)
+        play_card.add_row(
+            "Enter for Play / Pause",
+            "Use Enter like Space in the built-in player",
+            self.sw_enter_pause,
+        )
+
+        play_card.add_separator()
         ext_ctrls = QWidget()
         el = QHBoxLayout(ext_ctrls)
         el.setContentsMargins(0, 0, 0, 0)
@@ -442,6 +453,7 @@ class SettingsDialog(QDialog):
         kb_card = SettingsCard()
         shortcuts = [
             ("Space", "Play next episode / Pause in player"),
+            ("Enter", "Play / Pause in player (if enabled)"),
             ("/", "Focus search box"),
             ("R", "Surprise me (pick random anime)"),
             ("F", "Toggle favorite on current anime"),
@@ -528,6 +540,10 @@ class SettingsDialog(QDialog):
         except (ValueError, IndexError):
             sec = 5
         self.win.cfg["ui"]["skip_seconds"] = sec if sec in (3, 5, 10) else 5
+        self.win.save_all()
+
+    def _on_enter_pause_changed(self, enabled: bool) -> None:
+        self.win.cfg["ui"]["enter_play_pause"] = enabled
         self.win.save_all()
 
     def _change_folder(self) -> None:

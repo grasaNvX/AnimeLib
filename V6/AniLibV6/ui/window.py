@@ -273,6 +273,7 @@ class MainWindow(QMainWindow):
         self.cfg["ui"].setdefault("sub_font", "Modern Clean")
         self.cfg["ui"].setdefault("sub_scale", "Normal")
         self.cfg["ui"].setdefault("skip_seconds", 5)
+        self.cfg["ui"].setdefault("enter_play_pause", False)
         self.cfg["ui"].setdefault("auto_update", True)
         self.cfg["ui"].setdefault("update_url", DEFAULT_UPDATE_URL)
         self.cache = load_json(CACHE_FILE, {"media": {}, "search": {}})

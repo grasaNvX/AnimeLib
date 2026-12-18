@@ -1312,6 +1312,15 @@ class PlayerPage(QWidget):
         shift = bool(mod & Qt.KeyboardModifier.ShiftModifier)
         if k in (K.Key_Space, K.Key_K):
             self.toggle_pause()
+        elif (
+            k in (K.Key_Return, K.Key_Enter)
+            and mod in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.KeypadModifier)
+            and self.win.cfg["ui"].get("enter_play_pause", False)
+        ):
+            e.accept()
+            if e.isAutoRepeat():
+                return
+            self.toggle_pause()
         elif k in (K.Key_Left, K.Key_Right):
             skip_sec = self.win.cfg["ui"].get("skip_seconds", 5)
             if skip_sec not in (3, 5, 10):
