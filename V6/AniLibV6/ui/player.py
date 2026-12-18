@@ -883,11 +883,12 @@ class PlayerPage(QWidget):
             self.seek_by(step if action == "seek_forward" else -step)
         elif action == "play_pause":
             self.toggle_pause()
+            self.show_ui()
         elif action in ("previous", "next"):
             self.step_episode(1 if action == "next" else -1)
+            self.show_ui()
         elif action in ("volume_up", "volume_down"):
-            self.change_volume(5 if action == "volume_up" else -5)
-        self.show_ui()
+            self.change_volume(5 if action == "volume_up" else -5, reveal_controls=False)
 
     def stop_playback(self) -> None:
         if hasattr(self, "seek_bubble"):
@@ -1289,12 +1290,13 @@ class PlayerPage(QWidget):
         self.win.cfg["ui"]["muted"] = bool(self.audio and self.audio.isMuted())
         self._sync_vol_icon()
 
-    def change_volume(self, d: int) -> None:
+    def change_volume(self, d: int, *, reveal_controls: bool = True) -> None:
         v = max(0, min(100, self.vol.value() + d))
         self.vol.setValue(v)
         self.set_volume(v)
         self.surface.osd(f"Volume {v}%", 900)
-        self.show_ui()
+        if reveal_controls:
+            self.show_ui()
 
     def toggle_mute(self) -> None:
         if self.audio is None:

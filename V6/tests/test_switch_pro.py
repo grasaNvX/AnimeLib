@@ -101,6 +101,40 @@ class SwitchPlayerTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_adjustments_keep_hidden_overlay_and_show_feedback(self):
+        with (
+            TemporaryDirectory() as tmp,
+            patch("AniLibV6.ui.window.CONFIG_FILE", Path(tmp) / "config.json"),
+            patch("AniLibV6.ui.window.CACHE_FILE", Path(tmp) / "cache.json"),
+            patch.object(MainWindow, "start_scan"),
+            patch.object(MainWindow, "check_for_updates"),
+        ):
+            win = MainWindow()
+            self.enterContext(patch("AniLibV6.ui.player.T.animations", False))
+            player = win.player
+            self.assertIsNotNone(player)
+            win.stack.setCurrentWidget(player)
+            win.show()
+            self.app.processEvents()
+            player._fade_ui(False)
+            player.hide_timer.stop()
+            self.assertFalse(player.controls.isVisible())
+            for action, feedback in (
+                ("slower", "Speed"), ("faster", "Speed"), ("reset_speed", "Speed"),
+                ("seek_back", "5s"), ("seek_forward", "5s"),
+                ("volume_up", "Volume"), ("volume_down", "Volume"),
+            ):
+                with self.subTest(action=action):
+                    player._controller_action(action)
+                    self.assertFalse(player.controls.isVisible())
+                    self.assertFalse(player.hide_timer.isActive())
+                    self.assertIn(feedback, player.surface.osd_text)
+            with patch.object(player, "toggle_pause") as pause:
+                player._controller_action("play_pause")
+                pause.assert_called_once()
+                self.assertTrue(player.controls.isVisible())
+            win.close()
+
     def test_player_dispatch_and_settings_persistence(self):
         with (
             TemporaryDirectory() as tmp,
