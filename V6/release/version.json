@@ -1,8 +1,8 @@
 {
-  "version": "6.2.6",
+  "version": "6.2.7",
   "url": "AniLibV6_update.zip",
-  "sha256": "87563936d27d3535a416cb01174e9a77d695ec8c1de6ed465aafff3be78a2d08",
-  "size": 701678,
-  "notes": "Update checks now use grasaNvX/AnimeLib and migrate saved links from the former GitHub username.",
-  "published_at": "2026-12-18T21:42:35Z"
+  "sha256": "429460f8ad3444a1893060cef1ebc1cea69af63859e962fd60707e5cff9d490c",
+  "size": 703123,
+  "notes": "Fix playback keyboard isolation: library shortcuts, pending searches and late restore cannot interrupt built-in playback.",
+  "published_at": "2026-12-22T11:41:39Z"
 }

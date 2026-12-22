@@ -40,7 +40,7 @@ UPDATES_DIR = APP_DIR / "updates"
 CONFIG_FILE = APP_DIR / "config.json"
 CACHE_FILE = APP_DIR / "cache.json"
 
-APP_VERSION = "6.2.6"
+APP_VERSION = "6.2.7"
 UPDATE_REPO = "grasaNvX/AnimeLib"
 
 

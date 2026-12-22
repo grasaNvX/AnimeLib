@@ -381,7 +381,7 @@ class MainWindow(QMainWindow):
         self.nav.setParent(self.root)
         self.root.nav = self.nav
         self.search_edit = self.nav.search
-        self.search_edit.textChanged.connect(lambda _: self.search_timer.start())
+        self.search_edit.textChanged.connect(self._queue_search)
         self.nav.gear.clicked.connect(self.open_settings)
         self.nav.download.clicked.connect(self.open_downloads)
 
@@ -1012,6 +1012,9 @@ class MainWindow(QMainWindow):
         if self._restored:
             return
         self._restored = True
+        # A late library scan must not navigate away from an active player.
+        if self._player_active():
+            return
         lp = self.cfg["ui"].get("last_page", 0)
         lpath = self.cfg["ui"].get("last_path")
         if lp == 2 and lpath and lpath in self.by_path:
@@ -1262,12 +1265,20 @@ class MainWindow(QMainWindow):
         t, _ = self.get_pos(entry, ep)
         return t
 
+    def _player_active(self) -> bool:
+        return self.player is not None and self.stack.currentWidget() is self.player
+
     def play_builtin(self, entry: Entry, ep: Episode) -> None:
         if not self.player:
             self.play_external(entry, ep)
             return
         self.hide_preview(now=True)
         self._player_from = (self.stack.currentIndex(), self.cur)
+        # Discard pending search navigation and prevent focus from entering the
+        # hidden library controls while the built-in player owns the window.
+        self.search_timer.stop()
+        self.search_edit.clearFocus()
+        self.nav.setEnabled(False)
         self.nav.hide()
         self.statusBar().hide()
         self.stack.go(3, animate=False)
@@ -1285,6 +1296,7 @@ class MainWindow(QMainWindow):
         if self.isFullScreen():
             self.showNormal()
         self.statusBar().show()
+        self.nav.setEnabled(True)
         self.nav.show()
         page, entry = self._player_from
         if page == 2 and entry and entry.path in self.by_path:
@@ -1480,6 +1492,11 @@ class MainWindow(QMainWindow):
             a.smooth_to(bot - a.viewport().height())
 
     def keyPressEvent(self, e) -> None:
+        # PlayerPage handles its own keyboard controls. Keys it ignores must
+        # not fall through to shortcuts for the hidden library.
+        if self._player_active():
+            e.accept()
+            return
         k = e.key()
         if k == Qt.Key.Key_Space and not self.search_edit.hasFocus():
             if self.stack.currentIndex() == 0:
@@ -1826,7 +1843,15 @@ class MainWindow(QMainWindow):
         fresh = set(self.fresh)
         self.b_grid.set_cards([self.make_card(e, "", e.path in fresh) for e in res])
 
+    def _queue_search(self, _text: str) -> None:
+        if not self._player_active():
+            self.search_timer.start()
+
     def run_search(self) -> None:
+        # A previously queued timeout can still be delivered after entering
+        # playback. Never open Browse behind a running player.
+        if self._player_active():
+            return
         if self.search_edit.text().strip() and self.stack.currentIndex() != 1:
             self.show_browse(fav_only=False)
             return
